@@ -1,5 +1,6 @@
 [project]
 name = "chaotic-circuits"
+version = "0.1.0"
 description = "Data processing and figures for the HMC Ad Lab chaotic circuits experiement."
 readme = "README.md"
 authors = [
