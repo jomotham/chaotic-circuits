@@ -1,0 +1,6 @@
+# LaTeX layer on top of ajp.mplstyle:
+# Needs latex, dvipng, and the amsmath and newtx packages.
+
+text.usetex: True
+font.serif: Times
+text.latex.preamble: \usepackage{amsmath}\usepackage{newtxtext}\usepackage{newtxmath}
