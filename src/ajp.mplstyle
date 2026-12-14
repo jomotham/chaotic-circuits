@@ -1,3 +1,7 @@
+# AJP figure rules: 
+#   https://aapt.org/Publications/AJP/Contributors/figures_preparation.cfm
+#   https://aapt.org/Publications/AJP/figures.cfm
+
 # Text: 9 pt labels, 8 pt ticks and legend (AJP minimum is 8 pt)
 font.size: 9
 axes.labelsize: 9
