@@ -57,3 +57,17 @@ def pred_prey_simulation(
         prey[n + 1] = a1 * x - a2 * x**2 - b * x * y
         pred[n + 1] = -c * y + d * x * y
     return prey, pred
+
+
+def settled_populations(
+    alpha1: np.typing.ArrayLike,
+    alpha2: np.typing.ArrayLike,
+    ngens: int,
+    nkeep: int,
+    x0: np.typing.ArrayLike,
+) -> np.ndarray:
+    """The last `nkeep` of `ngens` generations.
+
+    Arrays of alphas give shape (nkeep, len(alpha1)).
+    """
+    return logistic_simulation(alpha1, alpha2, ngens, x0)[-nkeep:]
