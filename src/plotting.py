@@ -9,6 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.colors import to_hex
+from matplotlib.figure import Figure
+from matplotlib.text import Text
 from matplotlib.ticker import MaxNLocator
 
 from simulation import cobweb_path, logistic_map
@@ -22,10 +24,12 @@ __all__ = [
     "SIM_STYLE",
     "SINGLE",
     "UNIT_TICKS",
+    "check_min_fontsize",
     "draw_bifurcation",
     "draw_cobweb",
     "format_generation_axes",
     "format_unit_axes",
+    "label_panel",
     "latex_available",
     "mark_regimes",
     "percent",
@@ -97,6 +101,20 @@ def percent() -> str:
     return r"\%" if plt.rcParams["text.usetex"] else "%"
 
 
+def check_min_fontsize(fig: Figure, minimum: float = 8) -> None:
+    """Raise ValueError if any visible text in `fig` is smaller than `minimum` pt."""
+    fig.canvas.draw()  # creates the tick labels
+    too_small: list[tuple[str, float]] = [
+        (text.get_text(), float(text.get_fontsize()))
+        for text in fig.findobj(Text)
+        if text.get_visible()
+        and text.get_text()
+        and float(text.get_fontsize()) < minimum
+    ]
+    if too_small:
+        raise ValueError(f"Text smaller than {minimum} pt: {too_small}")
+
+
 def _set_ylabel(ax: Axes, ylabel: str | None) -> None:
     """Label the y axis, or hide its tick labels for panels that aren't leftmost."""
     if ylabel is None:
@@ -106,8 +124,8 @@ def _set_ylabel(ax: Axes, ylabel: str | None) -> None:
 
 
 def format_unit_axes(ax: Axes, *, xlabel: str, ylabel: str | None = None) -> None:
-    """Square axes from 0 to 1 (cobweb panels)."""
-    ax.set(xlim=(0, 1), ylim=(0, 1), xticks=UNIT_TICKS, yticks=UNIT_TICKS, box_aspect=1)
+    """Axes from 0 to 1 (cobweb panels)."""
+    ax.set(xlim=(0, 1), ylim=(0, 1), xticks=UNIT_TICKS, yticks=UNIT_TICKS)
     ax.set_xlabel(xlabel)
     _set_ylabel(ax, ylabel)
 
@@ -120,8 +138,22 @@ def format_generation_axes(ax: Axes, ngens: int, *, ylabel: str | None = None) -
     _set_ylabel(ax, ylabel)
 
 
+def label_panel(ax: Axes, text: str, offset: tuple[float, float] = (-30, 4)) -> None:
+    """Write a panel label such as "(a)" just above the top-left corner of `ax`."""
+    ax.annotate(
+        text,
+        xy=(0, 1),
+        xycoords="axes fraction",
+        xytext=offset,
+        textcoords="offset points",
+        ha="left",
+        va="bottom",
+        fontsize=9,
+    )
+
+
 def ramp_colors(
-    labels: Sequence[str], cmap: str = "plasma", stop: float = 0.8
+    labels: Sequence[str], cmap: str = "plasma", stop: float = 0.65
 ) -> dict[str, str]:
     """Colours for ordered categories, from dark to light along `cmap`."""
     colors = plt.get_cmap(cmap)(np.linspace(0, stop, len(labels)))
@@ -144,6 +176,7 @@ def draw_cobweb(
     ax.plot(xs, logistic_map(xs, alpha1, alpha2), **REFERENCE_STYLE)
     ax.plot(*cobweb_path(populations), **style)
 
+
 def draw_bifurcation(
     ax: Axes, alpha1s: np.typing.ArrayLike, settled: np.typing.ArrayLike, **style: Any
 ) -> None:
@@ -154,6 +187,7 @@ def draw_bifurcation(
     settled = np.asarray(settled)
     alpha1s = np.broadcast_to(np.asarray(alpha1s), settled.shape)
     ax.plot(alpha1s.ravel(), settled.ravel(), **(BIFURCATION_STYLE | style))
+
 
 def mark_regimes(
     ax: Axes,
@@ -167,11 +201,11 @@ def mark_regimes(
         ax.axvline(x, color=color, **(REGIME_LINE_STYLE | style))
         ax.annotate(
             label,
-            xy=(x,1),
+            xy=(x, 1),
             xycoords=ax.get_xaxis_transform(),
-            xytext=(0,2),
+            xytext=(0, 2),
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=8
+            fontsize=8,
         )
