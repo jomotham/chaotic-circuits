@@ -1,13 +1,6 @@
 import numpy as np
 
 
-def parabola(
-    x: np.typing.ArrayLike, a: float = 0, b: float = 0, c: float = 0
-) -> np.ndarray:
-    x = np.asarray(x)
-    return a * x**2 + b * x + c
-
-
 def cobweb_path(populations: np.typing.ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     p = np.asarray(populations)
     x = np.repeat(p, 2)[:-1]
@@ -15,14 +8,32 @@ def cobweb_path(populations: np.typing.ArrayLike) -> tuple[np.ndarray, np.ndarra
     return x, y
 
 
-def logistic_simulation(
-    alpha1: float, alpha2: float, ngens: int, x0: float
+def logistic_map(
+    x: np.typing.ArrayLike, alpha1: np.typing.ArrayLike, alpha2: np.typing.ArrayLike
 ) -> np.ndarray:
-    """Iterate the logistic map for `ngens` generations from `x0`."""
-    output = np.zeros(ngens)
+    """One step of the logistic map: alpha1*x - alpha2*x**2."""
+    x, a1, a2 = (np.asarray(v) for v in (x, alpha1, alpha2))
+    return a1 * x - a2 * x**2
+
+
+def logistic_simulation(
+    alpha1: np.typing.ArrayLike,
+    alpha2: np.typing.ArrayLike,
+    ngens: int,
+    x0: np.typing.ArrayLike,
+) -> np.ndarray:
+    """Iterate the logistic map for `ngens` generations from `x0`.
+
+    Scalar alphas give shape (ngens,).
+
+    Arrays of alphas are run together, giving shape (ngens, len(alpha1)).
+    Row n is generation n for every alpha
+    """
+    a1, a2 = np.broadcast_arrays(np.asarray(alpha1), np.asarray(alpha2))
+    output = np.empty((ngens, *a1.shape))
     output[0] = x0
     for n in range(ngens - 1):
-        output[n + 1] = parabola(output[n], -alpha2, alpha1)
+        output[n + 1] = logistic_map(output[n], a1, a2)
     return output
 
 

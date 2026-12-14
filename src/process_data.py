@@ -11,6 +11,7 @@ __all__ = ["CircuitRun", "TekCapture", "load_tek_channels", "time_to_generation_
 DATA_DIR = Path("../data")
 CLOCK_THRESHOLD = 2.5  # V, midpoint of clock
 
+
 # --- Data Loading ---------------------------------------------------------------------
 
 
@@ -148,8 +149,9 @@ class CircuitRun:
         return self.data["Population"].groupby(self.data["Generation"]).median()
 
     @cached_property
-    def IC(self) -> float:
-        return self.generation_medians[1]
+    def initial_population(self) -> float:
+        """Measured population in generation 1, the initial condition (V)."""
+        return float(self.generation_medians[1])
 
     @cached_property
     def generation_axis(self) -> np.ndarray:
@@ -178,7 +180,9 @@ def find_switch_time(
     min_jump: float = 0.03,
     edge_tolerance: float = 0.02,
 ) -> float:
-    """Time (s) the circuit was switched on, or None if it isn't in the capture.
+    """Time (s) the circuit was switched on.
+
+    Raises ValueError if the capture doesn't contain the switch-on.
 
     Switch-on is the first population jump larger than `min_jump` (V) that is more than
     `edge_tolerance` (s) from every falling edge.
