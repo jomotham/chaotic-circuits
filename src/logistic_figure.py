@@ -1,18 +1,19 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from circuit_models import LogisticCircuit, LogisticRegime
 from plotting import (
     CIRCUIT_STYLE,
-    DOUBLE,
+    REFERENCE_STYLE,
     SIM_STYLE,
     UNIT_TICKS,
     draw_bifurcation,
-    draw_cobweb,
     format_generation_axes,
     format_unit_axes,
     label_panel,
@@ -20,7 +21,13 @@ from plotting import (
     ramp_colors,
 )
 from process_data import CircuitRun
-from simulation import logistic_simulation, settled_populations
+from simulation import (
+    cobweb_path,
+    logistic_map,
+    logistic_simulation,
+    settled_populations,
+)
+from style import DOUBLE
 
 # Panel heights in inches
 SECTION_HEIGHTS = (4.725, 3.245)  # in: numerical, circuit
@@ -73,6 +80,23 @@ def _regime_column(
         trace_generation=run.generation_axis[in_view],
         trace_population=run.capture["Population"].to_numpy()[in_view],
     )
+
+
+def draw_cobweb(
+    ax: Axes,
+    alpha1: float,
+    alpha2: float,
+    populations: np.typing.ArrayLike,
+    **style: Any,
+) -> None:
+    """Cobweb of `populations` over the map curve and the diagonal x[n+1] = x[n].
+
+    `style` goes to the cobweb line only.
+    """
+    xs = np.linspace(0, 1, 200)
+    ax.plot(xs, xs, **REFERENCE_STYLE)
+    ax.plot(xs, logistic_map(xs, alpha1, alpha2), **REFERENCE_STYLE)
+    ax.plot(*cobweb_path(populations), **style)
 
 
 def build_logistic_figure_data(
