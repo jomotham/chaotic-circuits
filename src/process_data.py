@@ -1,3 +1,4 @@
+import lzma
 from collections import Counter
 from dataclasses import dataclass
 from functools import cached_property
@@ -22,7 +23,7 @@ class TekCapture:
     data: pd.DataFrame
     sample_interval: float  # s
     vertical_scales: dict[str, float]  # V/div, keyed by column name
-    sources: tuple[str, ...]  # CSV filenames, in column order
+    sources: tuple[str, ...]  # scope file names without extension, in column order
 
     def __getitem__(self, column: str) -> pd.Series:
         return self.data[column]
@@ -32,14 +33,14 @@ class TekCapture:
         return self.vertical_scales[column] / 20
 
 
-def read_tek_csv(filename: str | Path) -> tuple[pd.DataFrame, dict[str, str]]:
-    """Load one Tektronix scope CSV.
+def read_tek_csv(name: str) -> tuple[pd.DataFrame, dict[str, str]]:
+    """Load one xz-compressed Tektronix scope CSV, named without extension.
 
     Returns the data as columns `Time` and `CHX`, and the header metadata as strings.
     """
-    path = DATA_DIR / filename
+    path = DATA_DIR / f"{name}.CSV.xz"
     metadata: dict[str, str] = {}
-    with path.open() as f:
+    with lzma.open(path, "rt") as f:
         for line in f:
             key, _, value = line.strip().partition(",")
             if key == "TIME":
@@ -80,19 +81,19 @@ def check_tek_dfs(dfs: dict[str, pd.DataFrame]) -> None:
 
 
 def load_tek_channels(
-    *filenames: str, labels: tuple[str, ...] = ("Population", "Clock")
+    *names: str, labels: tuple[str, ...] = ("Population", "Clock")
 ) -> TekCapture:
     """Load scope CSVs from one capture and merge them on their shared time column.
 
+    Files are named without extension.
     If `labels` is present, each file's non-time channels are renamed in order.
     """
-    if labels is not None and len(labels) != len(filenames):
+    if labels is not None and len(labels) != len(names):
         raise ValueError(
-            f"Got {len(labels)} labels {labels} for \
-            {len(filenames)} files {list(filenames)}"
+            f"Got {len(labels)} labels {labels} for {len(names)} files {list(names)}"
         )
 
-    loaded = {name: read_tek_csv(name) for name in filenames}
+    loaded = {name: read_tek_csv(name) for name in names}
     dfs = {name: df for name, (df, _) in loaded.items()}
     check_tek_dfs(dfs)
 
@@ -109,7 +110,7 @@ def load_tek_channels(
             col: float(meta["Vertical Scale"])
             for col, meta in zip(merged.columns[1:], metadatas)
         },
-        sources=tuple(filenames),
+        sources=tuple(names),
     )
 
 
