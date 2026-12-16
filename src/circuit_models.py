@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 
 class LogisticRegime(NamedTuple):
@@ -35,15 +36,15 @@ class LogisticCircuit:
     R4: float
     R6_sweep: dict[str, float] = field(default_factory=dict)
 
-    def alpha1_from_R6(self, R6: np.typing.ArrayLike) -> np.ndarray:
+    def alpha1_from_R6(self, R6: ArrayLike) -> np.ndarray:
         """Calculate `alpha1` from `R6` (kΩ)."""
         return (np.asarray(R6) * self.R2) / (self.R3 * self.R1)
 
-    def alpha2_from_R6(self, R6: np.typing.ArrayLike) -> np.ndarray:
+    def alpha2_from_R6(self, R6: ArrayLike) -> np.ndarray:
         """Calculate `alpha2` from `R6` (kΩ)."""
         return np.asarray(R6) / (10 * self.R4)
 
-    def alpha2_from_alpha1(self, alpha1: np.typing.ArrayLike) -> np.ndarray:
+    def alpha2_from_alpha1(self, alpha1: ArrayLike) -> np.ndarray:
         """Calculate `alpha2` from `alpha1`."""
         return (self.R3 * self.R1 * np.asarray(alpha1)) / (self.R4 * 10 * self.R2)
 
@@ -107,11 +108,11 @@ class PredPreyCircuit:
     def c(self) -> float:
         return self.R11 / self.R10
 
-    def d_from_R9(self, R9: np.typing.ArrayLike) -> np.ndarray:
+    def d_from_R9(self, R9: ArrayLike) -> np.ndarray:
         """Calculate `d` from `R9` (kΩ)."""
         return (self.R11 * self.R8) / (np.asarray(R9) * self.R7 * 10)
 
-    def R9_from_d(self, d: np.typing.ArrayLike) -> np.ndarray:
+    def R9_from_d(self, d: ArrayLike) -> np.ndarray:
         """Calculate `R9`(kΩ) from `d`."""
         return (self.R11 * self.R8) / (np.asarray(d) * self.R7 * 10)
 

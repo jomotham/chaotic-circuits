@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import matplotlib.pyplot as plt
@@ -6,31 +6,16 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.colors import to_hex
 from matplotlib.ticker import MaxNLocator
-
-__all__ = [
-    "BIFURCATION_STYLE",
-    "CIRCUIT_STYLE",
-    "REFERENCE_STYLE",
-    "REGIME_LINE_STYLE",
-    "SIM_STYLE",
-    "UNIT_TICKS",
-    "draw_bifurcation",
-    "format_generation_axes",
-    "format_unit_axes",
-    "label_panel",
-    "mark_regimes",
-    "ramp_colors",
-]
-
+from numpy.typing import ArrayLike
 
 # Line styles
-SIM_STYLE: dict[str, Any] = {"linestyle": "--"}
-CIRCUIT_STYLE: dict[str, Any] = {"linestyle": "-"}
-REFERENCE_STYLE: dict[str, Any] = {
+SIM_STYLE: Mapping[str, Any] = {"linestyle": "--"}
+CIRCUIT_STYLE: Mapping[str, Any] = {"linestyle": "-"}
+REFERENCE_STYLE: Mapping[str, Any] = {
     "color": "black",
     "linewidth": 0.6,
 }
-BIFURCATION_STYLE: dict[str, Any] = {
+BIFURCATION_STYLE: Mapping[str, Any] = {
     "linestyle": "none",
     "marker": ".",
     "markersize": 0.5,
@@ -39,7 +24,7 @@ BIFURCATION_STYLE: dict[str, Any] = {
     "alpha": 0.2,
     "rasterized": True,
 }
-REGIME_LINE_STYLE: dict[str, Any] = {"linewidth": 1.0}
+REGIME_LINE_STYLE: Mapping[str, Any] = {"linewidth": 1.0}
 
 # Ticks for axes running 0 to 1
 UNIT_TICKS = (0.0, 0.5, 1.0)
@@ -55,16 +40,24 @@ def _set_ylabel(ax: Axes, ylabel: str | None) -> None:
 
 def format_unit_axes(ax: Axes, *, xlabel: str, ylabel: str | None = None) -> None:
     """Axes from 0 to 1 (cobweb panels)."""
-    ax.set(xlim=(0, 1), ylim=(0, 1), xticks=UNIT_TICKS, yticks=UNIT_TICKS)
-    ax.set_xlabel(xlabel)
+    ax.set(
+        xlim=(0, 1), ylim=(0, 1), xticks=UNIT_TICKS, yticks=UNIT_TICKS, xlabel=xlabel
+    )
     _set_ylabel(ax, ylabel)
 
 
 def format_generation_axes(ax: Axes, ngens: int, *, ylabel: str | None = None) -> None:
     """Generation 1 to `ngens` on x, populations 0 to 1 on y."""
-    ax.set(xlim=(0.5, ngens + 0.5), ylim=(0, 1), yticks=UNIT_TICKS)
+    ax.set(xlim=(0.5, ngens + 0.5), ylim=(0, 1), yticks=UNIT_TICKS, xlabel="Generation")
     ax.xaxis.set_major_locator(MaxNLocator(nbins=4, integer=True, steps=[1, 2, 5, 10]))
-    ax.set_xlabel("Generation")
+    _set_ylabel(ax, ylabel)
+
+
+def format_parameter_axes(
+    ax: Axes, xlim: tuple[float, float], *, xlabel: str, ylabel: str | None = None
+) -> None:
+    """A swept parameter on x, populations 0 to 1 on y (bifurcation panels)."""
+    ax.set(xlim=xlim, ylim=(0, 1), yticks=UNIT_TICKS, xlabel=xlabel)
     _set_ylabel(ax, ylabel)
 
 
@@ -78,7 +71,6 @@ def label_panel(ax: Axes, text: str, offset: tuple[float, float] = (-30, 4)) -> 
         textcoords="offset points",
         ha="left",
         va="bottom",
-        fontsize=9,
     )
 
 
@@ -91,7 +83,7 @@ def ramp_colors(
 
 
 def draw_bifurcation(
-    ax: Axes, alpha1s: np.typing.ArrayLike, settled: np.typing.ArrayLike, **style: Any
+    ax: Axes, alpha1s: ArrayLike, settled: ArrayLike, **style: Any
 ) -> None:
     """Plot settled populations against alpha1 as small, semi-transparent dots.
 
@@ -99,19 +91,16 @@ def draw_bifurcation(
     """
     settled = np.asarray(settled)
     alpha1s = np.broadcast_to(np.asarray(alpha1s), settled.shape)
-    ax.plot(alpha1s.ravel(), settled.ravel(), **(BIFURCATION_STYLE | style))
+    ax.plot(alpha1s.ravel(), settled.ravel(), **{**BIFURCATION_STYLE, **style})
 
 
 def mark_regimes(
-    ax: Axes,
-    positions: Mapping[str, float],
-    colors: Mapping[str, str] | None = None,
-    **style: Any,
+    ax: Axes, regimes: Iterable[tuple[str, float, str]], **style: Any
 ) -> None:
     """Draw a vertical line at each position, labelled directly just above the axes."""
-    for label, x in positions.items():
-        color = colors[label] if colors is not None else "black"
-        ax.axvline(x, color=color, **(REGIME_LINE_STYLE | style))
+    for label, x, color in regimes:
+        line_style: dict[str, Any] = {"color": color, **REGIME_LINE_STYLE, **style}
+        ax.axvline(x, **line_style)
         ax.annotate(
             label,
             xy=(x, 1),
@@ -120,5 +109,5 @@ def mark_regimes(
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=8,
+            fontsize=plt.rcParams["xtick.labelsize"],
         )

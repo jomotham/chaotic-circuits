@@ -6,15 +6,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.typing import HashableList
+from numpy.typing import ArrayLike
 
 from circuit_models import LogisticCircuit, LogisticRegime
 from plotting import (
     CIRCUIT_STYLE,
     REFERENCE_STYLE,
     SIM_STYLE,
-    UNIT_TICKS,
     draw_bifurcation,
     format_generation_axes,
+    format_parameter_axes,
     format_unit_axes,
     label_panel,
     mark_regimes,
@@ -29,11 +31,12 @@ from simulation import (
 )
 from style import DOUBLE
 
-# Panel heights in inches
-SECTION_HEIGHTS = (4.725, 3.245)  # in: numerical, circuit
-NUMERICAL_ROWS = (1.38, 0.7, 0.9)  # (a) cobwebs, (b) generations, (c) bifurcation
-CIRCUIT_ROWS = (0.7, 1.38)  # (d) generations, (e) cobwebs
-SIM_MARKER_SIZE = 2.5
+SECTION_HEIGHTS = (4.725, 3.245)  # Figure section heights (in)
+COBWEB_ROW, GENERATION_ROW, BIFURCATION_ROW = 1.38, 0.7, 0.9  # Relative row heights
+NUMERICAL_ROWS = (COBWEB_ROW, GENERATION_ROW, BIFURCATION_ROW)  # (a), (b), (c)
+CIRCUIT_ROWS = (GENERATION_ROW, COBWEB_ROW)  # (d), (e)
+
+SIM_SERIES_STYLE: Mapping[str, Any] = {**SIM_STYLE, "marker": "o", "markersize": 2.5}
 
 
 @dataclass(frozen=True, eq=False)
@@ -86,7 +89,7 @@ def draw_cobweb(
     ax: Axes,
     alpha1: float,
     alpha2: float,
-    populations: np.typing.ArrayLike,
+    populations: ArrayLike,
     **style: Any,
 ) -> None:
     """Cobweb of `populations` over the map curve and the diagonal x[n+1] = x[n].
@@ -128,6 +131,38 @@ def build_logistic_figure_data(
     return LogisticFigureData(columns, ngens, alpha1_range, alpha1s, settled)
 
 
+def _draw_column(
+    axes: Mapping[str, Axes], j: int, col: RegimeColumn, ngens: int
+) -> None:
+    """Draw panels (a), (b), (d) and (e) for one regime."""
+
+    def left(label: str) -> str | None:
+        """Only the leftmost column gets y labels."""
+        return label if j == 0 else None
+
+    alpha1, alpha2 = col.regime.alpha1, col.regime.alpha2
+
+    ax = axes[f"a{j}"]
+    draw_cobweb(ax, alpha1, alpha2, col.simulated, color=col.color)
+    format_unit_axes(ax, xlabel=r"$x_n$", ylabel=left(r"$x_{n+1}$"))
+    ax.set_title(rf"{col.regime.label} ($\alpha_1 = {alpha1:.3f}$)")
+
+    ax = axes[f"b{j}"]
+    generations = np.arange(1, ngens + 1)
+    ax.plot(generations, col.simulated, color=col.color, **SIM_SERIES_STYLE)
+    format_generation_axes(ax, ngens, ylabel=left(r"$x_n$"))
+
+    ax = axes[f"d{j}"]
+    ax.plot(
+        col.trace_generation, col.trace_population, color=col.color, **CIRCUIT_STYLE
+    )
+    format_generation_axes(ax, ngens, ylabel=left(r"$x_n$ (V)"))
+
+    ax = axes[f"e{j}"]
+    draw_cobweb(ax, alpha1, alpha2, col.measured, color=col.color)
+    format_unit_axes(ax, xlabel=r"$x_n$ (V)", ylabel=left(r"$x_{n+1}$ (V)"))
+
+
 def make_logistic_overview(data: LogisticFigureData) -> Figure:
     """Draw the two-column overview: numerical rows (a)-(c), circuit rows (d)-(e)."""
     ncols = len(data.columns)
@@ -138,71 +173,23 @@ def make_logistic_overview(data: LogisticFigureData) -> Figure:
     numerical.supylabel("Numerical")
     circuit.supylabel("Circuit")
 
+    def row(panel: str) -> HashableList[str]:
+        return [f"{panel}{j}" for j in range(ncols)]
+
     top = numerical.subplot_mosaic(
-        [
-            [f"a{j}" for j in range(ncols)],
-            [f"b{j}" for j in range(ncols)],
-            ["c"] * ncols,
-        ],
-        height_ratios=NUMERICAL_ROWS,
+        [row("a"), row("b"), ["c"] * ncols], height_ratios=NUMERICAL_ROWS
     )
-    bottom = circuit.subplot_mosaic(
-        [[f"d{j}" for j in range(ncols)], [f"e{j}" for j in range(ncols)]],
-        height_ratios=CIRCUIT_ROWS,
-    )
+    bottom = circuit.subplot_mosaic([row("d"), row("e")], height_ratios=CIRCUIT_ROWS)
+    axes = top | bottom
 
-    generations = np.arange(1, data.ngens + 1)
     for j, col in enumerate(data.columns):
-        first = j == 0
-        alpha1, alpha2 = col.regime.alpha1, col.regime.alpha2
+        _draw_column(axes, j, col, data.ngens)
 
-        ax = top[f"a{j}"]
-        draw_cobweb(ax, alpha1, alpha2, col.simulated, color=col.color)
-        format_unit_axes(ax, xlabel=r"$x_n$", ylabel=r"$x_{n+1}$" if first else None)
-        ax.set_title(rf"{col.regime.label} ($\alpha_1 = {alpha1:.3f}$)")
-
-        ax = top[f"b{j}"]
-        ax.plot(
-            generations,
-            col.simulated,
-            color=col.color,
-            marker="o",
-            markersize=SIM_MARKER_SIZE,
-            **SIM_STYLE,
-        )
-        format_generation_axes(ax, data.ngens, ylabel=r"$x_n$" if first else None)
-
-        ax = bottom[f"d{j}"]
-        ax.plot(
-            col.trace_generation, col.trace_population, color=col.color, **CIRCUIT_STYLE
-        )
-        format_generation_axes(ax, data.ngens, ylabel=r"$x_n$ (V)" if first else None)
-
-        ax = bottom[f"e{j}"]
-        draw_cobweb(ax, alpha1, alpha2, col.measured, color=col.color)
-        format_unit_axes(
-            ax, xlabel=r"$x_n$ (V)", ylabel=r"$x_{n+1}$ (V)" if first else None
-        )
-
-    ax = top["c"]
+    ax = axes["c"]
     draw_bifurcation(ax, data.alpha1s, data.settled)
-    mark_regimes(
-        ax,
-        {col.regime.label: col.regime.alpha1 for col in data.columns},
-        {col.regime.label: col.color for col in data.columns},
-    )
-    ax.set(
-        xlim=data.alpha1_range,
-        ylim=(0, 1),
-        yticks=UNIT_TICKS,
-        xlabel=r"$\alpha_1$",
-        ylabel=r"$x$",
-    )
+    mark_regimes(ax, [(c.regime.label, c.regime.alpha1, c.color) for c in data.columns])
+    format_parameter_axes(ax, data.alpha1_range, xlabel=r"$\alpha_1$", ylabel=r"$x$")
 
-    for letter, ax in zip(
-        "abcde",
-        [top["a0"], top["b0"], top["c"], bottom["d0"], bottom["e0"]],
-        strict=True,
-    ):
-        label_panel(ax, f"({letter})")
+    for key in ("a0", "b0", "c", "d0", "e0"):
+        label_panel(axes[key], f"({key[0]})")
     return fig

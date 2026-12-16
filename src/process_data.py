@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
 
 __all__ = ["CircuitRun", "TekCapture", "load_tek_channels", "time_to_generation_axis"]
 
@@ -200,7 +201,7 @@ def find_switch_time(
 
 
 def time_to_generation(
-    t: np.typing.ArrayLike, switch_time: float, edge_times: np.ndarray
+    t: ArrayLike, switch_time: float, edge_times: np.ndarray
 ) -> np.ndarray:
     """Generation number at time(s) `t`.
 
@@ -214,7 +215,7 @@ def time_to_generation(
 
 
 def time_to_generation_axis(
-    t: np.typing.ArrayLike, switch_time: float, edge_times: np.ndarray
+    t: ArrayLike, switch_time: float, edge_times: np.ndarray
 ) -> np.ndarray:
     """Map times to a continuous axis, with generation n spanning [n - 0.5, n + 0.5)."""
     t = np.asarray(t)

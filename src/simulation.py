@@ -1,26 +1,25 @@
 import numpy as np
+from numpy.typing import ArrayLike
 
 
-def cobweb_path(populations: np.typing.ArrayLike) -> tuple[np.ndarray, np.ndarray]:
+def cobweb_path(populations: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     p = np.asarray(populations)
     x = np.repeat(p, 2)[:-1]
     y = np.concatenate([[0], np.repeat(p[1:], 2)])
     return x, y
 
 
-def logistic_map(
-    x: np.typing.ArrayLike, alpha1: np.typing.ArrayLike, alpha2: np.typing.ArrayLike
-) -> np.ndarray:
+def logistic_map(x: ArrayLike, alpha1: ArrayLike, alpha2: ArrayLike) -> np.ndarray:
     """One step of the logistic map: alpha1*x - alpha2*x**2."""
     x, alpha1, alpha2 = (np.asarray(v) for v in (x, alpha1, alpha2))
     return alpha1 * x - alpha2 * x**2
 
 
 def logistic_simulation(
-    alpha1: np.typing.ArrayLike,
-    alpha2: np.typing.ArrayLike,
+    alpha1: ArrayLike,
+    alpha2: ArrayLike,
     ngens: int,
-    x0: np.typing.ArrayLike,
+    x0: ArrayLike,
 ) -> np.ndarray:
     """Iterate the logistic map for `ngens` generations from `x0`.
 
@@ -38,11 +37,11 @@ def logistic_simulation(
 
 
 def settled_populations(
-    alpha1: np.typing.ArrayLike,
-    alpha2: np.typing.ArrayLike,
+    alpha1: ArrayLike,
+    alpha2: ArrayLike,
     ngens: int,
     nkeep: int,
-    x0: np.typing.ArrayLike,
+    x0: ArrayLike,
 ) -> np.ndarray:
     """The last `nkeep` of `ngens` generations.
 
