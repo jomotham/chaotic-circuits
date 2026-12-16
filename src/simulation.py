@@ -12,8 +12,8 @@ def logistic_map(
     x: np.typing.ArrayLike, alpha1: np.typing.ArrayLike, alpha2: np.typing.ArrayLike
 ) -> np.ndarray:
     """One step of the logistic map: alpha1*x - alpha2*x**2."""
-    x, a1, a2 = (np.asarray(v) for v in (x, alpha1, alpha2))
-    return a1 * x - a2 * x**2
+    x, alpha1, alpha2 = (np.asarray(v) for v in (x, alpha1, alpha2))
+    return alpha1 * x - alpha2 * x**2
 
 
 def logistic_simulation(
@@ -37,6 +37,20 @@ def logistic_simulation(
     return output
 
 
+def settled_populations(
+    alpha1: np.typing.ArrayLike,
+    alpha2: np.typing.ArrayLike,
+    ngens: int,
+    nkeep: int,
+    x0: np.typing.ArrayLike,
+) -> np.ndarray:
+    """The last `nkeep` of `ngens` generations.
+
+    Arrays of alphas give shape (nkeep, len(alpha1)).
+    """
+    return logistic_simulation(alpha1, alpha2, ngens, x0)[-nkeep:]
+
+
 def pred_prey_simulation(
     *,
     a1: float,
@@ -57,17 +71,3 @@ def pred_prey_simulation(
         prey[n + 1] = a1 * x - a2 * x**2 - b * x * y
         pred[n + 1] = -c * y + d * x * y
     return prey, pred
-
-
-def settled_populations(
-    alpha1: np.typing.ArrayLike,
-    alpha2: np.typing.ArrayLike,
-    ngens: int,
-    nkeep: int,
-    x0: np.typing.ArrayLike,
-) -> np.ndarray:
-    """The last `nkeep` of `ngens` generations.
-
-    Arrays of alphas give shape (nkeep, len(alpha1)).
-    """
-    return logistic_simulation(alpha1, alpha2, ngens, x0)[-nkeep:]
