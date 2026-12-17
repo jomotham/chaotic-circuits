@@ -2,13 +2,6 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 
-def cobweb_path(populations: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
-    p = np.asarray(populations)
-    x = np.repeat(p, 2)[:-1]
-    y = np.concatenate([[0], np.repeat(p[1:], 2)])
-    return x, y
-
-
 def logistic_map(x: ArrayLike, alpha1: ArrayLike, alpha2: ArrayLike) -> np.ndarray:
     """One step of the logistic map: alpha1*x - alpha2*x**2."""
     x, alpha1, alpha2 = (np.asarray(v) for v in (x, alpha1, alpha2))

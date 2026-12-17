@@ -10,7 +10,7 @@ from numpy.typing import ArrayLike
 
 __all__ = ["CircuitRun", "TekCapture", "load_tek_channels", "time_to_generation_axis"]
 
-DATA_DIR = Path("../data")
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 CLOCK_THRESHOLD = 2.5  # V, midpoint of clock
 
 
@@ -118,19 +118,81 @@ def load_tek_channels(
 # --- Data Processing ------------------------------------------------------------------
 
 
+def falling_edge_times(capture: TekCapture, clock: str = "Clock") -> np.ndarray:
+    """Times (s) at which the clock channel goes from high to low."""
+    high = capture[clock].to_numpy() > CLOCK_THRESHOLD
+    edges = np.flatnonzero(high[:-1] & ~high[1:]) + 1
+    return capture["Time"].to_numpy()[edges]
+
+
+def find_switch_time(
+    capture: TekCapture,
+    edge_times: np.ndarray,
+    population: str = "Population",
+    min_jump: float = 0.03,
+    edge_tolerance: float = 0.02,
+) -> float:
+    """Time (s) the circuit was switched on.
+
+    Raises ValueError if the capture doesn't contain the switch-on.
+
+    Switch-on is the first population jump larger than `min_jump` (V) that is more than
+    `edge_tolerance` (s) from every falling clock edge in `edge_times`.
+    """
+    time = capture["Time"].to_numpy()
+    pop = capture[population].to_numpy()
+
+    jump_times = time[1:][np.abs(np.diff(pop)) > min_jump]
+    for t in jump_times:
+        if edge_times.size == 0 or np.abs(edge_times - t).min() > edge_tolerance:
+            return float(t)
+    raise ValueError(f"No switch time found for capture from sources {capture.sources}")
+
+
+def time_to_generation(
+    t: ArrayLike, switch_time: float, edge_times: np.ndarray
+) -> np.ndarray:
+    """Generation number at time(s) `t`.
+
+    `edge_times` are the falling clock edges after `switch_time`. Gen 1 is the initial
+    condition before switch-on, gen 2 runs from switch-on to the first falling clock
+    edge, and each later edge starts a new generation.
+    """
+    t = np.asarray(t)
+    generation = np.searchsorted(edge_times, t, side="right") + 2
+    return np.where(t < switch_time, 1, generation)
+
+
+def time_to_generation_axis(
+    t: ArrayLike, switch_time: float, edge_times: np.ndarray
+) -> np.ndarray:
+    """Map times to a continuous axis, with generation n spanning [n - 0.5, n + 0.5).
+
+    `edge_times` are the falling clock edges after `switch_time`.
+    """
+    t = np.asarray(t)
+    period = np.diff(edge_times).mean()
+    boundaries = np.concatenate(
+        [[switch_time - period, switch_time], edge_times, [edge_times[-1] + period]]
+    )
+    return np.interp(
+        t, boundaries, np.arange(len(boundaries)) + 0.5, left=np.nan, right=np.nan
+    )
+
+
 @dataclass(frozen=True, eq=False)
 class CircuitRun:
     """A capture split into generations by its clock signal."""
 
     capture: TekCapture
     switch_time: float  # s
-    edge_times: np.ndarray  # s, falling clock edges
+    edge_times: np.ndarray  # s, falling clock edges after switch-on
 
     @classmethod
     def from_capture(cls, capture: TekCapture, clock: str = "Clock") -> CircuitRun:
-        return cls(
-            capture, find_switch_time(capture), falling_edge_times(capture, clock)
-        )
+        edge_times = falling_edge_times(capture, clock)
+        switch_time = find_switch_time(capture, edge_times)
+        return cls(capture, switch_time, edge_times[edge_times > switch_time])
 
     @property
     def sample_interval(self) -> float:
@@ -161,69 +223,3 @@ class CircuitRun:
         return time_to_generation_axis(
             self.capture["Time"], self.switch_time, self.edge_times
         )
-
-
-def find_falling_edges(clock: np.ndarray) -> np.ndarray:
-    """Indices where the clock goes from high to low."""
-    high = clock > CLOCK_THRESHOLD
-    return np.flatnonzero(high[:-1] & ~high[1:]) + 1
-
-
-def falling_edge_times(capture: TekCapture, clock: str = "Clock") -> np.ndarray:
-    """Times at which the clock channel goes from high to low."""
-    time = capture["Time"].to_numpy()
-    return time[find_falling_edges(capture[clock].to_numpy())]
-
-
-def find_switch_time(
-    capture: TekCapture,
-    population: str = "Population",
-    clock: str = "Clock",
-    min_jump: float = 0.03,
-    edge_tolerance: float = 0.02,
-) -> float:
-    """Time (s) the circuit was switched on.
-
-    Raises ValueError if the capture doesn't contain the switch-on.
-
-    Switch-on is the first population jump larger than `min_jump` (V) that is more than
-    `edge_tolerance` (s) from every falling edge.
-    """
-    time = capture["Time"].to_numpy()
-    pop = capture[population].to_numpy()
-    edges = falling_edge_times(capture, clock)
-
-    jump_times = time[1:][np.abs(np.diff(pop)) > min_jump]
-    for t in jump_times:
-        if edges.size == 0 or np.abs(edges - t).min() > edge_tolerance:
-            return float(t)
-    raise ValueError(f"No switch time found for capture from sources {capture.sources}")
-
-
-def time_to_generation(
-    t: ArrayLike, switch_time: float, edge_times: np.ndarray
-) -> np.ndarray:
-    """Generation number at time(s) `t`.
-
-    Gen 1 is the initial condition before switch-on, gen 2 runs from switch-on
-    to the first falling clock edge, and each later edge starts a new generation.
-    """
-    t = np.asarray(t)
-    edge_times = edge_times[edge_times > switch_time]
-    generation = np.searchsorted(edge_times, t, side="right") + 2
-    return np.where(t < switch_time, 1, generation)
-
-
-def time_to_generation_axis(
-    t: ArrayLike, switch_time: float, edge_times: np.ndarray
-) -> np.ndarray:
-    """Map times to a continuous axis, with generation n spanning [n - 0.5, n + 0.5)."""
-    t = np.asarray(t)
-    edge_times = edge_times[edge_times > switch_time]
-    period = np.diff(edge_times).mean()
-    boundaries = np.concatenate(
-        [[switch_time - period, switch_time], edge_times, [edge_times[-1] + period]]
-    )
-    return np.interp(
-        t, boundaries, np.arange(len(boundaries)) + 0.5, left=np.nan, right=np.nan
-    )

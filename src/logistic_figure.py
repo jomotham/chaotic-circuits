@@ -23,12 +23,7 @@ from plotting import (
     ramp_colors,
 )
 from process_data import CircuitRun
-from simulation import (
-    cobweb_path,
-    logistic_map,
-    logistic_simulation,
-    settled_populations,
-)
+from simulation import logistic_map, logistic_simulation, settled_populations
 from style import DOUBLE
 
 SECTION_HEIGHTS = (4.725, 3.245)  # Figure section heights (in)
@@ -38,6 +33,9 @@ NUMERICAL_ROWS = (GENERATION_ROW, COBWEB_ROW, BIFURCATION_ROW)  # (a), (b), (c)
 CIRCUIT_ROWS = (GENERATION_ROW, COBWEB_ROW)  # (d), (e)
 
 SIM_SERIES_STYLE: Mapping[str, Any] = {**SIM_STYLE, "marker": "o", "markersize": 2.5}
+
+
+# --- Data -----------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, eq=False)
@@ -86,30 +84,6 @@ def _regime_column(
     )
 
 
-def draw_cobweb(
-    ax: Axes,
-    alpha1: float,
-    alpha2: float,
-    populations: ArrayLike,
-    **style: Any,
-) -> None:
-    """Cobweb of `populations` over the map curve and the diagonal x[n+1] = x[n].
-
-    `style` goes to the cobweb line only.
-    """
-    xs = np.linspace(0, 1, 200)
-    ax.plot(xs, xs, **REFERENCE_STYLE)
-    ax.plot(xs, logistic_map(xs, alpha1, alpha2), **REFERENCE_STYLE)
-    # Draw each segment as its own subpath
-    x, y = cobweb_path(populations)
-    gaps = np.full(len(x) - 1, np.nan)
-    ax.plot(
-        np.column_stack([x[:-1], x[1:], gaps]).ravel(),
-        np.column_stack([y[:-1], y[1:], gaps]).ravel(),
-        **style,
-    )
-
-
 def build_logistic_figure_data(
     circuit: LogisticCircuit,
     runs: Mapping[str, CircuitRun],
@@ -137,6 +111,43 @@ def build_logistic_figure_data(
         bifurcation_x0,
     )
     return LogisticFigureData(columns, ngens, alpha1_range, alpha1s, settled)
+
+
+# --- Drawing --------------------------------------------------------------------------
+
+
+def cobweb_segments(populations: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
+    """The cobweb of `populations` as x and y coordinates, ready for `ax.plot`.
+
+    Each segment is its own NaN-separated subpath so dash patterns restart on every
+    segment. As one polyline, a settled cycle retraces the same segments with shifted
+    dashes, which fill each other's gaps and look solid.
+    """
+    p = np.asarray(populations)
+    x = np.repeat(p, 2)[:-1]
+    y = np.concatenate([[0], np.repeat(p[1:], 2)])
+    gaps = np.full(len(x) - 1, np.nan)
+    return (
+        np.column_stack([x[:-1], x[1:], gaps]).ravel(),
+        np.column_stack([y[:-1], y[1:], gaps]).ravel(),
+    )
+
+
+def draw_cobweb(
+    ax: Axes,
+    alpha1: float,
+    alpha2: float,
+    populations: ArrayLike,
+    **style: Any,
+) -> None:
+    """Cobweb of `populations` over the map curve and the diagonal x[n+1] = x[n].
+
+    `style` goes to the cobweb line only.
+    """
+    xs = np.linspace(0, 1, 200)
+    ax.plot(xs, xs, **REFERENCE_STYLE)
+    ax.plot(xs, logistic_map(xs, alpha1, alpha2), **REFERENCE_STYLE)
+    ax.plot(*cobweb_segments(populations), **style)
 
 
 def _draw_column(

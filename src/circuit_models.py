@@ -14,18 +14,6 @@ class LogisticRegime(NamedTuple):
     alpha2: float
 
 
-class PredPreyRegime(NamedTuple):
-    """A dynamical regime of the predator-prey system."""
-
-    label: str
-    R9: float
-    a1: float
-    a2: float
-    b: float
-    c: float
-    d: float
-
-
 @dataclass(frozen=True)
 class LogisticCircuit:
     """Logistic map circuit, with resistances in kΩ."""
@@ -49,16 +37,6 @@ class LogisticCircuit:
         return (self.R3 * self.R1 * np.asarray(alpha1)) / (self.R4 * 10 * self.R2)
 
     @property
-    def alpha1s(self) -> np.ndarray:
-        """`alpha1` for each R6 in the sweep."""
-        return self.alpha1_from_R6(list(self.R6_sweep.values()))
-
-    @property
-    def alpha2s(self) -> np.ndarray:
-        """`alpha2` for each R6 in the sweep."""
-        return self.alpha2_from_R6(list(self.R6_sweep.values()))
-
-    @property
     def regimes(self) -> list[LogisticRegime]:
         return [
             LogisticRegime(
@@ -70,10 +48,17 @@ class LogisticCircuit:
             for label, R6 in self.R6_sweep.items()
         ]
 
-    @property
-    def alphas(self) -> list[tuple[float, float]]:
-        """`(alpha1, alpha2)` for each `R6` in the sweep."""
-        return list(zip(self.alpha1s, self.alpha2s))
+
+class PredPreyRegime(NamedTuple):
+    """A dynamical regime of the predator-prey system."""
+
+    label: str
+    R9: float
+    a1: float
+    a2: float
+    b: float
+    c: float
+    d: float
 
 
 @dataclass(frozen=True)
