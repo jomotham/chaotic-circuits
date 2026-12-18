@@ -23,7 +23,7 @@ from plotting import (
     ramp_colors,
 )
 from process_data import CircuitRun
-from simulation import logistic_map, logistic_simulation, settled_populations
+from simulation import logistic_map, logistic_simulation, settled_logistic_pops
 from style import DOUBLE
 
 SECTION_HEIGHTS = (4.725, 3.245)  # Figure section heights (in)
@@ -101,7 +101,7 @@ def build_logistic_figure_data(
         for regime in regimes
     )
     alpha1s = np.arange(*alpha1_range, alpha1_step)
-    settled = settled_populations(
+    settled = settled_logistic_pops(
         alpha1s,
         circuit.alpha2_from_alpha1(alpha1s),
         bifurcation_ngens,

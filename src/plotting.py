@@ -104,12 +104,21 @@ def draw_bifurcation(
 
 
 def mark_regimes(
-    ax: Axes, regimes: Iterable[tuple[str, float, str]], **style: Any
+    ax: Axes,
+    regimes: Iterable[tuple[str, float, str]],
+    *,
+    labeled: bool = True,
+    **style: Any,
 ) -> None:
-    """Draw a vertical line at each position, labelled directly just above the axes."""
+    """Draw a vertical line at each position, labelled directly just above the axes.
+
+    With `labeled` False, only the lines are drawn (for panels below a labelled one).
+    """
     for label, x, color in regimes:
         line_style: dict[str, Any] = {"color": color, **REGIME_LINE_STYLE, **style}
         ax.axvline(x, **line_style)
+        if not labeled:
+            continue
         ax.annotate(
             label,
             xy=(x, 1),

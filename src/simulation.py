@@ -29,7 +29,7 @@ def logistic_simulation(
     return output
 
 
-def settled_populations(
+def settled_logistic_pops(
     alpha1: ArrayLike,
     alpha2: ArrayLike,
     ngens: int,
@@ -43,23 +43,58 @@ def settled_populations(
     return logistic_simulation(alpha1, alpha2, ngens, x0)[-nkeep:]
 
 
-def pred_prey_simulation(
-    *,
-    a1: float,
-    a2: float,
-    b: float,
-    c: float,
-    d: float,
-    ngens: int,
-    x0: tuple[float, float],
-) -> tuple[np.ndarray, np.ndarray]:
-    """Iterate a predator-prey simulation for `ngens` generations from `x0`."""
-    prey = np.zeros(ngens)
-    pred = np.zeros(ngens)
-    prey[0], pred[0] = x0
+def prey_map(
+    x: ArrayLike, y: ArrayLike, a1: ArrayLike, a2: ArrayLike, b: ArrayLike
+) -> np.ndarray:
+    """One step of the prey population: a1*x - a2*x**2 - b*x*y."""
+    x, y, a1, a2, b = (np.asarray(v) for v in (x, y, a1, a2, b))
+    return a1 * x - a2 * x**2 - b * x * y
 
+
+def predator_map(x: ArrayLike, y: ArrayLike, c: ArrayLike, d: ArrayLike) -> np.ndarray:
+    """One step of the predator population: -c*y + d*x*y."""
+    x, y, c, d = (np.asarray(v) for v in (x, y, c, d))
+    return -c * y + d * x * y
+
+
+def pred_prey_simulation(
+    a1: ArrayLike,
+    a2: ArrayLike,
+    b: ArrayLike,
+    c: ArrayLike,
+    d: ArrayLike,
+    ngens: int,
+    x0: tuple[ArrayLike, ArrayLike],
+) -> np.ndarray:
+    """Iterate the predator-prey map for `ngens` generations from `x0` = (prey, pred).
+
+    Scalar parameters give shape (2, ngens): row 0 is prey, row 1 is predator.
+
+    Arrays of parameters are run together, giving shape (2, ngens, len(d)).
+    output[:, n] is generation n for every parameter set.
+    """
+    a1, a2, b, c, d = np.broadcast_arrays(*(np.asarray(v) for v in (a1, a2, b, c, d)))
+    output = np.empty((2, ngens, *d.shape))
+    output[0, 0], output[1, 0] = x0
     for n in range(ngens - 1):
-        x, y = prey[n], pred[n]
-        prey[n + 1] = a1 * x - a2 * x**2 - b * x * y
-        pred[n + 1] = -c * y + d * x * y
-    return prey, pred
+        x, y = output[:, n]
+        output[0, n + 1] = prey_map(x, y, a1, a2, b)
+        output[1, n + 1] = predator_map(x, y, c, d)
+    return output
+
+
+def settled_predprey_pops(
+    a1: ArrayLike,
+    a2: ArrayLike,
+    b: ArrayLike,
+    c: ArrayLike,
+    d: ArrayLike,
+    ngens: int,
+    nkeep: int,
+    x0: tuple[ArrayLike, ArrayLike],
+) -> np.ndarray:
+    """The last `nkeep` of `ngens` generations.
+
+    Arrays of parameters give shape (2, nkeep, len(d)): prey, then predator.
+    """
+    return pred_prey_simulation(a1, a2, b, c, d, ngens, x0)[:, -nkeep:]
